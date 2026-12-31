@@ -13,15 +13,11 @@ import (
 )
 
 func main() {
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, os.Interrupt)
-
 	var cfg config.Config
 	err := env.Parse(&cfg)
 	if err != nil {
 		log.Fatalf("error while reading config: %v", err)
 	}
-
 	if cfg.UDP_SERVER_PORT < 1 {
 		log.Fatalf("configured server port is smaller than 1")
 	}
@@ -31,16 +27,22 @@ func main() {
 
 	addr, err := net.ResolveUDPAddr("udp", fmt.Sprintf("%s:%d", cfg.UDP_SERVER_HOSTNAME, cfg.UDP_SERVER_PORT))
 	if err != nil {
-		log.Fatal("Couldn’t resolve address:", err)
+		log.Fatal("couldn’t resolve address:", err)
 	}
 
 	conn, err := net.DialUDP("udp", nil, addr)
 	if err != nil {
-		log.Fatal("Connection failed:", err)
+		log.Fatal("connection failed:", err)
 	}
 	defer conn.Close()
 
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt)
+	defer signal.Stop(sig)
+
 	ticker := time.NewTicker(time.Duration(cfg.SEND_INTERVALL_MS) * time.Millisecond)
+	defer ticker.Stop()
+
 	for {
 		select {
 		case <-sig:
@@ -49,7 +51,7 @@ func main() {
 			message := []byte("Hello, UDP!")
 			_, err = conn.Write(message)
 			if err != nil {
-				log.Printf("Send failed: %v", err)
+				log.Printf("send failed: %v", err)
 				return
 			}
 		}
