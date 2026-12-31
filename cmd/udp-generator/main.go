@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"github.com/caarlos0/env"
+	surveillancev1 "github.com/mariusdamm/apis/gen/go/surveillance/v1"
 	"github.com/mariusdamm/udp-generator/internal/config"
+	"github.com/segmentio/encoding/proto"
 )
 
 func main() {
@@ -60,6 +62,21 @@ func run() error {
 		case <-sig:
 			return nil
 		case <-ticker.C:
+			observation := &surveillancev1.RadarObservation{
+				Sac:             "ABC",
+				Sic:             100,
+				TimestampUnixMs: time.Now().UnixMilli(),
+				RhoM:            12000,
+				ThetaDeg:        45,
+				AircraftId:      0xABC123,
+				AltitudeFt:      25000,
+			}
+
+			payload, err := proto.Marshal(observation)
+			if err != nil {
+				return err
+			}
+			_, err = conn.Write(payload)
 			message := []byte("Hello, UDP!")
 			if _, err := conn.Write(message); err != nil {
 				return fmt.Errorf("send failed: %w", err)
