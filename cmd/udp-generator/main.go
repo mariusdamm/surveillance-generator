@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"os"
+	"os/signal"
 	"time"
 
 	"github.com/caarlos0/env"
@@ -11,13 +13,23 @@ import (
 )
 
 func main() {
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt)
+
 	var cfg config.Config
 	err := env.Parse(&cfg)
 	if err != nil {
 		log.Fatalf("error while reading config: %v", err)
 	}
 
-	addr, err := net.ResolveUDPAddr("udp", "localhost:8080")
+	if cfg.UDP_SERVER_PORT < 1 {
+		log.Fatalf("configured server port is smaller than 1")
+	}
+	if cfg.SEND_INTERVALL_MS < 1 {
+		log.Fatalf("configured send internal is smaller than 1 ms")
+	}
+
+	addr, err := net.ResolveUDPAddr("udp", fmt.Sprintf("%s:%d", cfg.UDP_SERVER_HOSTNAME, cfg.UDP_SERVER_PORT))
 	if err != nil {
 		log.Fatal("Couldn’t resolve address:", err)
 	}
@@ -28,21 +40,18 @@ func main() {
 	}
 	defer conn.Close()
 
-	// Send a message
-	message := []byte("Hello, UDP!")
-	_, err = conn.Write(message)
-	if err != nil {
-		log.Printf("Send failed: %v", err)
-		return
+	ticker := time.NewTicker(time.Duration(cfg.SEND_INTERVALL_MS) * time.Millisecond)
+	for {
+		select {
+		case <-sig:
+			return
+		case <-ticker.C:
+			message := []byte("Hello, UDP!")
+			_, err = conn.Write(message)
+			if err != nil {
+				log.Printf("Send failed: %v", err)
+				return
+			}
+		}
 	}
-
-	// Wait for reply with timeout
-	conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-	buffer := make([]byte, 1024)
-	n, _, err := conn.ReadFromUDP(buffer)
-	if err != nil {
-		log.Printf("Receive error: %v", err)
-		return
-	}
-	fmt.Printf("Server says: %s\n", string(buffer[:n]))
 }
