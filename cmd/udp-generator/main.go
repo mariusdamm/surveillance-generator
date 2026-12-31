@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"strconv"
 	"time"
 
 	"github.com/caarlos0/env"
@@ -13,26 +14,37 @@ import (
 )
 
 func main() {
-	var cfg config.Config
-	err := env.Parse(&cfg)
-	if err != nil {
-		log.Fatalf("error while reading config: %v", err)
+	if err := run(); err != nil {
+		log.Fatal(err)
 	}
-	if cfg.UDP_SERVER_PORT < 1 {
-		log.Fatalf("configured server port is smaller than 1")
+}
+
+func run() error {
+	var cfg config.Config
+	if err := env.Parse(&cfg); err != nil {
+		return fmt.Errorf("error while reading config: %w", err)
+	}
+	if cfg.UDP_SERVER_PORT < 1 || cfg.UDP_SERVER_PORT > 65535 {
+		return fmt.Errorf("configured server port must be between 1 and 65535")
 	}
 	if cfg.SEND_INTERVALL_MS < 1 {
-		log.Fatalf("configured send internal is smaller than 1 ms")
+		return fmt.Errorf("configured send interval must be at least 1 ms")
 	}
 
-	addr, err := net.ResolveUDPAddr("udp", fmt.Sprintf("%s:%d", cfg.UDP_SERVER_HOSTNAME, cfg.UDP_SERVER_PORT))
+	if int64(cfg.SEND_INTERVALL_MS) > (1<<63-1)/int64(time.Millisecond) {
+		return fmt.Errorf("configured send interval is too large")
+	}
+	interval := time.Duration(cfg.SEND_INTERVALL_MS) * time.Millisecond
+
+	address := net.JoinHostPort(cfg.UDP_SERVER_HOSTNAME, strconv.Itoa(cfg.UDP_SERVER_PORT))
+	addr, err := net.ResolveUDPAddr("udp", address)
 	if err != nil {
-		log.Fatal("couldn’t resolve address:", err)
+		return fmt.Errorf("couldn’t resolve address: %w", err)
 	}
 
 	conn, err := net.DialUDP("udp", nil, addr)
 	if err != nil {
-		log.Fatal("connection failed:", err)
+		return fmt.Errorf("connection failed: %w", err)
 	}
 	defer conn.Close()
 
@@ -40,19 +52,17 @@ func main() {
 	signal.Notify(sig, os.Interrupt)
 	defer signal.Stop(sig)
 
-	ticker := time.NewTicker(time.Duration(cfg.SEND_INTERVALL_MS) * time.Millisecond)
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	for {
 		select {
 		case <-sig:
-			return
+			return nil
 		case <-ticker.C:
 			message := []byte("Hello, UDP!")
-			_, err = conn.Write(message)
-			if err != nil {
-				log.Printf("send failed: %v", err)
-				return
+			if _, err := conn.Write(message); err != nil {
+				return fmt.Errorf("send failed: %w", err)
 			}
 		}
 	}
