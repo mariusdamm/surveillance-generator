@@ -76,10 +76,8 @@ func run() error {
 			if err != nil {
 				return err
 			}
-			_, err = conn.Write(payload)
-			message := []byte("Hello, UDP!")
-			if _, err := conn.Write(message); err != nil {
-				return fmt.Errorf("send failed: %w", err)
+			if _, err := conn.Write(payload); err != nil {
+				log.Printf("error sending: %v", err)
 			}
 		}
 	}
