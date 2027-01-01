@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "surveillance-generator.fullname" . }}
+  labels:
+    {{- include "surveillance-generator.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "surveillance-generator.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "surveillance-generator.labels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ include "surveillance-generator.name" . }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: UDP_SERVER_HOSTNAME
+              value: {{ required "udpServer.hostname must be set to the UDP destination hostname" .Values.udpServer.hostname | quote }}
+            - name: UDP_SERVER_PORT
+              value: {{ required "udpServer.port must be set to the UDP destination port" .Values.udpServer.port | quote }}
+            - name: SEND_INTERVALL_MS
+              value: {{ .Values.sendIntervalMs | quote }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

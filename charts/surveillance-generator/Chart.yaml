@@ -1,0 +1,6 @@
+apiVersion: v2
+name: surveillance-generator
+description: A UDP surveillance observation generator
+type: application
+version: 0.1.0
+appVersion: "latest"
