@@ -1,4 +1,4 @@
-module github.com/mariusdamm/udp-generator
+module github.com/mariusdamm/surveillance-generator
 
 go 1.27.5
 

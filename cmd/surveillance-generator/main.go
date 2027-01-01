@@ -11,7 +11,7 @@ import (
 
 	"github.com/caarlos0/env"
 	surveillancev1 "github.com/mariusdamm/apis/gen/go/surveillance/v1"
-	"github.com/mariusdamm/udp-generator/internal/config"
+	"github.com/mariusdamm/surveillance-generator/internal/config"
 	"github.com/segmentio/encoding/proto"
 )
 
